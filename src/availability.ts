@@ -23,11 +23,13 @@ export function checkAvailability(
     return { available: false, reasonCode: issue.code, message: issue.message };
   }
 
-  if (end - start > MAX_BOOKING_MINUTES) {
+  const duration = end - start;
+  if (duration > MAX_BOOKING_MINUTES) {
+    const excessMinutes = duration - MAX_BOOKING_MINUTES;
     return {
       available: false,
       reasonCode: 'INVALID_DURATION',
-      message: `Bookings cannot be longer than ${MAX_BOOKING_MINUTES} minutes.`,
+      message: `Bookings cannot be longer than ${MAX_BOOKING_MINUTES} minutes (requested ${duration} minutes; please shorten your booking by at least ${excessMinutes} ${excessMinutes === 1 ? 'minute' : 'minutes'} to ${MAX_BOOKING_MINUTES} minutes or less).`,
     };
   }
 
