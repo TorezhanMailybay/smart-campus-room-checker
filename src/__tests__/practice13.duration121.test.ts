@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { checkAvailability } from '../availability';
 import { SAMPLE_ROOMS, SAMPLE_BOOKINGS } from '../data';
+import { explainSafely, EXPLAIN_FALLBACK_TEXT } from '../llm/explain';
+import { mockLlmAdapter } from '../llm/mockAdapter';
 import type { Booking } from '../types';
 
 const CURRENT_TIME = 480; // 08:00
@@ -25,11 +27,32 @@ describe('Practice 13 — >120-minute validation feedback and regression suite',
     const result = checkAvailability(lectureHallA, 840, 961, CURRENT_TIME, hallBookings);
     expect(result.available).toBe(false);
     expect(result.reasonCode).toBe('INVALID_DURATION');
-    expect(result.message).toContain('Bookings cannot be longer than 120 minutes');
-    expect(result.message).toContain('121 minutes');
-    expect(result.message).toContain('shorten');
-    expect(result.message).toContain('1 minute');
-    expect(result.message).toContain('120 minutes or less');
+    expect(result.message).toBe(
+      'Bookings cannot be longer than 120 minutes (requested 121 minutes; please shorten your booking by at least 1 minute to 120 minutes or less).'
+    );
+  });
+
+  it('rejects duration = 122 minutes using the plural minutes message', () => {
+    const result = checkAvailability(lectureHallA, 840, 962, CURRENT_TIME, hallBookings);
+    expect(result.available).toBe(false);
+    expect(result.reasonCode).toBe('INVALID_DURATION');
+    expect(result.message).toBe(
+      'Bookings cannot be longer than 120 minutes (requested 122 minutes; please shorten your booking by at least 2 minutes to 120 minutes or less).'
+    );
+  });
+
+  it('keeps the 121-minute validation message compatible with explainSafely without fallback', async () => {
+    const verdict = checkAvailability(lectureHallA, 840, 961, CURRENT_TIME, hallBookings);
+    const res = await explainSafely(mockLlmAdapter, {
+      decision: verdict.available ? 'available' : 'unavailable',
+      reasons: [verdict.message],
+      roomName: lectureHallA.name,
+      start: 840,
+      end: 961,
+    });
+
+    expect(res.text).not.toBe(EXPLAIN_FALLBACK_TEXT);
+    expect(res.text).toContain('Bookings cannot be longer than 120 minutes');
   });
 
   it('rejects an overlapping booking as Unavailable', () => {
